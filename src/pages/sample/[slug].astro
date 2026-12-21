@@ -19,7 +19,7 @@ const code = sourceOf(s);
   <h1>{s.title}</h1>
   {(s.summary || s.note) && <p class="lede">{s.summary || s.note}</p>}
   <div class="actions">
-    <a class="btn btn-primary" href={runLink(s)} target="_blank" rel="noopener">{s.runs ? "Run in the playground ↗" : "Open in the playground ↗"}</a>
+    <a class="btn btn-primary" href={runLink(s)}>{s.runs ? "Run in the playground →" : "Open in the playground →"}</a>
     <a class="btn btn-outline" href={githubLink(s)} target="_blank" rel="noopener">Source on GitHub ↗</a>
     {s.docs?.length ? <a class="btn btn-outline" href={s.docs[0]} target="_blank" rel="noopener">Read the chapter ↗</a> : null}
   </div>
