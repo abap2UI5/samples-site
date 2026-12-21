@@ -59,7 +59,7 @@ test("the project menu is available on both the sample list and detail pages", (
     assert.match(html, /popovertarget="family-roles">Samples/);
     const menu = html.match(/<nav id="family-roles".*?<\/nav>/s)?.[0] || "";
     assert.equal((menu.match(/<a href=/g) || []).length, 10);
-    assert.equal((menu.match(/target="_blank" rel="noopener"/g) || []).length, 4);
+    assert.equal((menu.match(/target="_self"/g) || []).length, 10);
     assert.match(menu, /href="\/samples-site\/" target="_self" aria-current="true"/);
   }
 });
