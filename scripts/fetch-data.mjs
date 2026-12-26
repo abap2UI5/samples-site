@@ -26,18 +26,40 @@ fs.writeFileSync(path.join(DATA, "apps.json"), JSON.stringify(apps));
 const repoOf = Object.fromEntries(apps.sources.map((s) => [s.id, s.repo]));
 const queue = apps.entries.filter((e) => e.file && repoOf[e.source]);
 let fetched = 0, missing = 0;
+const reasons = new Map();
+
+// A burst this size can be throttled (429) or dropped on a shared CI address,
+// so a passing failure is retried after a growing wait; a 404 is final.
+const WAITS = [1000, 3000, 8000, 20000];
+async function read(url) {
+  for (let i = 0; ; i++) {
+    let why, wait = WAITS[i];
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await r.text();
+      why = `HTTP ${r.status}`;
+      if (r.status !== 429 && r.status < 500) wait = undefined;
+      else if (wait) wait = Math.max(wait, Math.min(Number(r.headers.get("retry-after")) || 0, 60) * 1000);
+    } catch (err) { why = err.cause?.code ?? err.message; }
+    if (wait === undefined) throw new Error(why);
+    await new Promise((done) => setTimeout(done, wait * (1 + Math.random() / 2)));
+  }
+}
+
 async function worker() {
   for (;;) {
     const e = queue.shift();
     if (!e) return;
     const url = `https://raw.githubusercontent.com/${repoOf[e.source]}/main/${e.file}`;
     try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(String(r.status));
-      fs.writeFileSync(path.join(DATA, "sources", `${e.class.toLowerCase()}.abap`), await r.text());
+      fs.writeFileSync(path.join(DATA, "sources", `${e.class.toLowerCase()}.abap`), await read(url));
       fetched++;
-    } catch { missing++; }
+    } catch (err) {
+      missing++;
+      reasons.set(err.message, (reasons.get(err.message) ?? 0) + 1);
+    }
   }
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 console.log(`data: ${apps.entries.length} samples, ${fetched} sources fetched, ${missing} missing`);
+for (const [why, n] of reasons) console.warn(`data: ${n} missing - ${why}`);
